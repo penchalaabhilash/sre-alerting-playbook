@@ -1,0 +1,44 @@
+# Composite P0 master alert (Prometheus / Mimir rule format).
+# Fires when 2 or more distinct P0 alerts have been firing in the last 3 minutes,
+# and that is still true after a 2-minute hold.
+#
+# ALERTS{} is the series the ruler writes for every alert, so this rule reads other
+# alerts instead of raw metrics. Replace <account> with your environment label.
+groups:
+  - name: code-red
+    rules:
+      - alert: code-red-master
+        for: 2m
+        labels:
+          priority: P0
+          code_red: "true"          # routes to the Code RED roster (see routing.yaml)
+          service: code-red-master  # all series group into one incident
+        annotations:
+          summary: "Two or more P0 alerts are firing at the same time"
+        expr: |
+          # One series per firing P0, with its team and alert name copied to
+          # p0_team / p0_alert so the call can say what is affected.
+          label_replace(
+            label_replace(
+              count by (alertname, team) (
+                max_over_time(ALERTS{env="<account>", alertstate="firing", pd_priority="P1"}[3m])
+                or
+                max_over_time(ALERTS{env="<account>", alertstate="firing", priority="P0",
+                                     alertname!="code-red-master"}[3m])
+              ),
+              "p0_team", "$1", "team", "(.*)"
+            ),
+            "p0_alert", "$1", "alertname", "(.*)"
+          )
+          # Gate: only while 2 or more distinct alerts (alertname + team) are active.
+          and on()
+          (
+            count(
+              count by (alertname, team) (
+                max_over_time(ALERTS{env="<account>", alertstate="firing", pd_priority="P1"}[3m])
+                or
+                max_over_time(ALERTS{env="<account>", alertstate="firing", priority="P0",
+                                     alertname!="code-red-master"}[3m])
+              )
+            ) >= 2
+          )

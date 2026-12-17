@@ -1,0 +1,43 @@
+{{/*
+  Spoken PagerDuty call for the composite alert (Alertmanager / Grafana Go template).
+  Each team is named once with its most serious state, read from its alert names:
+    down > traffic drop > slow > errors
+  At most 3 teams are read, then "and N more".
+  Go templates have no arithmetic, so counters are strings of "x" and len() reads them.
+  Add a team-name map with reReplaceAll (for example `^team-payments$` -> "payments")
+  to make names sound natural.
+*/}}
+{{ define "code_red.call" -}}
+{{- if eq .Status "resolved" -}}
+Code Red resolved. The P0 alerts have cleared.
+{{- else -}}
+{{- $seen := "_" -}}{{- $parts := "" -}}{{- $teams := "" -}}{{- $more := "" -}}
+{{- range .Alerts.Firing -}}
+{{- $team := or .Labels.p0_team "unknown" -}}
+{{- $key := reReplaceAll `[^A-Za-z0-9]` "" $team -}}
+{{- if not (match (printf "_%s_" $key) $seen) -}}
+{{- $seen = printf "%s%s_" $seen $key -}}
+{{- $down := false -}}{{- $traffic := false -}}{{- $slow := false -}}
+{{- range $.Alerts.Firing -}}{{- if eq (or .Labels.p0_team "unknown") $team -}}
+{{- $a := or .Labels.p0_alert "" -}}
+{{- if match `(?i)down|unreachable|no-ready-pods` $a -}}{{- $down = true -}}{{- end -}}
+{{- if match `(?i)traffic-drop|no-traffic` $a -}}{{- $traffic = true -}}{{- end -}}
+{{- if match `(?i)latency|p9[59]|slow|unresponsive` $a -}}{{- $slow = true -}}{{- end -}}
+{{- end -}}{{- end -}}
+{{- $state := "errors" -}}
+{{- if $down -}}{{- $state = "down" -}}{{- else if $traffic -}}{{- $state = "traffic drop" -}}{{- else if $slow -}}{{- $state = "slow" -}}{{- end -}}
+{{- $teams = printf "%sx" $teams -}}
+{{- if le (len $teams) 3 -}}
+{{- if $parts -}}{{- $parts = printf "%s, " $parts -}}{{- end -}}
+{{- $parts = printf "%s%s %s" $parts ($team | reReplaceAll `^team[-_]` "" | reReplaceAll `[-_]+` " ") $state -}}
+{{- else -}}{{- $more = printf "%sx" $more -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $more -}}{{- $parts = printf "%s, and %d more" $parts (len $more) -}}{{- end -}}
+{{- if gt (len $teams) 1 -}}
+Code Red. P0 alerts are firing on multiple services: {{ $parts }}. Possible major outage. Acknowledge now and join the P0 incident channel on Slack.
+{{- else -}}
+Code Red. P0 alerts are firing: {{ $parts }}. Possible major outage. Acknowledge now and join the P0 incident channel on Slack.
+{{- end -}}
+{{- end -}}
+{{- end }}

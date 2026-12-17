@@ -1,0 +1,32 @@
+# Alertmanager-style routing for the composite alert.
+# Two receivers: Slack for context, PagerDuty for the phone call.
+route:
+  routes:
+    - matchers: ['code_red="true"']
+      receiver: code-red-slack
+      group_by: [alertname, service]
+      group_wait: 0s          # send immediately; the rule's 2m hold already filtered blips
+      continue: true
+
+    - matchers: ['code_red="true"']
+      receiver: code-red-pagerduty
+      group_by: [alertname, service]   # one incident per Code RED
+      group_wait: 0s
+      repeat_interval: 1h     # re-pages within 1h only if the incident was resolved while
+                              # Code RED is still firing; an open incident deduplicates repeats
+
+receivers:
+  - name: code-red-slack
+    slack_configs:
+      - channel: "#<code-red-channel>"
+
+  - name: code-red-pagerduty
+    pagerduty_configs:
+      - routing_key: "<integration-key>"
+        severity: critical    # high urgency, so phone rules apply
+        description: '{{ template "code_red.call" . }}'
+
+# PagerDuty side (configured in the tool, or as code):
+#   Escalation policy: 1 level -> schedule "Code RED" (every-member layer = whole roster),
+#                      escalation delay 2 min, repeat 3 times.
+#   Every roster member: high-urgency notification rule = phone, immediately.

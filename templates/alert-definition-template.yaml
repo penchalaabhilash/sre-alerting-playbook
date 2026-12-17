@@ -1,0 +1,20 @@
+# Alert definition template (Prometheus rule format).
+# Every field below is required by the alert quality rules (docs/04-alert-quality-rules.md).
+groups:
+  - name: <team>-<service>
+    rules:
+      - alert: <service>-<symptom>          # symptom, not severity: orders-confirm-failure-rate
+        expr: |
+          <ratio or count, aggregated with sum by / count by so one incident = one alert>
+        for: 2m                             # hold: removes blips; backtest before changing
+        labels:
+          team: <owning-team>               # who is woken up
+          tier: business                    # code-red | business | health | traffic | vendor | cost
+          priority: P0                      # P0..P4, drives routing and escalation
+          shadow: "true"                    # remove after the shadow period and backtest
+        annotations:
+          summary: "<plain-language impact, e.g. Orders are failing to confirm>"
+          description: "<what is measured, threshold, and why that threshold>"
+          runbook_url: "<link to runbook>"
+          dashboard_url: "<link to dashboard>"
+          backtest: "<window, period, fired N times, caught X of Y incidents>"
