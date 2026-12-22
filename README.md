@@ -27,9 +27,10 @@ Most alerting problems are not tooling problems. They come from alerts with no t
 5. [Tuning method](docs/05-tuning-method.md): shadow, backtest, window and hold, path testing
 6. [Alert fatigue metrics](docs/06-alert-fatigue-metrics.md): what to measure month over month
 7. [Maintenance windows](docs/07-maintenance-windows.md): stop planned work from paging leadership
+8. [End-to-end alert testing](docs/08-end-to-end-alert-testing.md): backtest, render test, time-boxed test alerts, deploy order
 
 **Case studies**
-- [01: Code RED composite P0 master alert](case-studies/01-composite-p0-master-alert/README.md): two or more P0s anywhere call the whole leadership roster at once. Backtested on 90 days, caught both real outages 2 minutes after start.
+- [01: Code RED composite P0 master alert](case-studies/01-composite-p0-master-alert/README.md): two or more P0s anywhere call the whole leadership roster at once. Backtested on 90 days, caught both real outages 2 minutes after start. Phase 2 adds an automatic resolution call when it clears, tested end to end.
 
 **Templates**
 - [Alert definition](templates/alert-definition-template.yaml)

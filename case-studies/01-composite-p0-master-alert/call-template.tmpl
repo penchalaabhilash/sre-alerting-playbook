@@ -3,11 +3,14 @@
   Each team is named once with its most serious state, read from its alert names:
     down > traffic drop > slow > errors
   At most 3 teams are read, then "and N more".
+  The same sentence builder serves code-red-resolved: "Code Red resolved. These P0 alerts
+  have cleared: ... No action needed." Alerts whose name ends in -test get a "Test call." prefix.
   Go templates have no arithmetic, so counters are strings of "x" and len() reads them.
   Add a team-name map with reReplaceAll (for example `^team-payments$` -> "payments")
   to make names sound natural.
 */}}
 {{ define "code_red.call" -}}
+{{- $name := or .CommonLabels.alertname "" -}}
 {{- if eq .Status "resolved" -}}
 Code Red resolved. The P0 alerts have cleared.
 {{- else -}}
@@ -34,7 +37,10 @@ Code Red resolved. The P0 alerts have cleared.
 {{- end -}}
 {{- end -}}
 {{- if $more -}}{{- $parts = printf "%s, and %d more" $parts (len $more) -}}{{- end -}}
-{{- if gt (len $teams) 1 -}}
+{{- if match `-test$` $name }}Test call. {{ end -}}
+{{- if match `^code-red-resolved` $name -}}
+Code Red resolved. These P0 alerts have cleared: {{ $parts }}. No action needed.
+{{- else if gt (len $teams) 1 -}}
 Code Red. P0 alerts are firing on multiple services: {{ $parts }}. Possible major outage. Acknowledge now and join the P0 incident channel on Slack.
 {{- else -}}
 Code Red. P0 alerts are firing: {{ $parts }}. Possible major outage. Acknowledge now and join the P0 incident channel on Slack.

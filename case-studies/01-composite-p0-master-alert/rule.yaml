@@ -42,3 +42,24 @@ groups:
               )
             ) >= 2
           )
+
+      # Resolution call: one call to the same roster when Code RED clears on its own,
+      # naming the P0s that recovered. Code RED only; team pages are unaffected.
+      # Fires about 1 minute after the master stops firing, stays about 2 minutes,
+      # then clears and the PagerDuty incident auto-resolves (nobody resolves it by hand).
+      - alert: code-red-resolved
+        for: 0s
+        labels:
+          code_red: "true"            # same Slack + PagerDuty routes as the master
+          service: code-red-resolved  # own incident, so it is a new call
+          # No priority / pd_priority label, so the master never counts it as a P0.
+        annotations:
+          summary: "Code RED has cleared"
+        expr: |
+          # The P0s that were part of Code RED in the last 3 minutes,
+          # but only once Code RED itself is no longer firing.
+          max by (p0_team, p0_alert) (
+            max_over_time(ALERTS{env="<account>", alertname="code-red-master", alertstate="firing"}[3m])
+          )
+          unless on()
+          ALERTS{env="<account>", alertname="code-red-master", alertstate="firing"}

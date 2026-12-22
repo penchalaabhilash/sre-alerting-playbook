@@ -57,7 +57,34 @@ Each team is named once, with the most serious state: down > traffic drop > slow
 
 ## Lesson after go-live
 
-On the first night, a planned managed-database maintenance dropped connections for several services. Two "DB connection lost" P0s fired together, twice, and Code RED called the roster both times. The alert behaved correctly; the maintenance runbook had no silence step. Fix: [silence the composite alert during planned maintenance](../../docs/07-maintenance-windows.md), keep the team P0s active.
+On the first night, a planned managed-database maintenance dropped connections for several services. Two "DB connection lost" P0s fired together, twice, and Code RED called the roster both times. The alert behaved correctly; the maintenance runbook had no silence step. Fix: [silence the composite alert during planned maintenance](../../docs/07-maintenance-windows.md), keep the team P0s active. Since phase 2, silence `code-red-resolved` too, or each maintenance blip also brings a resolution call.
+
+## Phase 2: resolution call
+
+**Ask (CTO):** "We need to know when an incident closed." Leadership got a call when Code RED started, but nothing when it ended.
+
+| Decision | Choice | Why |
+|---|---|---|
+| Mechanism | A second alert, `code-red-resolved`, that **fires** when the master clears | The paging tool closes incidents silently on resolve. Per-person "notify on resolve" rules would apply to every page, not just Code RED |
+| Logic | P0s seen in the master in the last 3 minutes, `unless` the master is still firing | Fires about 1 minute after Code RED clears, carries the P0s that recovered |
+| Lifetime | About 2 minutes, then it clears and its incident auto-resolves | Nobody has to close it |
+| Counting | No `priority` / `pd_priority` label | The master never counts it as a P0 |
+| Call | Same sentence builder as the master | "Code Red resolved. These P0 alerts have cleared: payments down, orders slow. No action needed." |
+
+Rule: [rule.yaml](rule.yaml) (`code-red-resolved`). Call: [call-template.tmpl](call-template.tmpl).
+
+**Evidence**
+
+- **Backtest** on every real Code RED to date (9 clears, including a planned-maintenance night with 3 Code REDs): fired within 1 minute of each clear, never while Code RED was still firing.
+- **End-to-end test** with a [time-boxed test alert](../../docs/08-end-to-end-alert-testing.md): test Code RED fired and called the roster, cleared on its own 10 minutes later, the resolution call followed about 1 minute after and was answered by phone, and both incidents auto-resolved.
+
+**What went wrong first**
+
+1. The first test used an always-firing alert. It proved the call text but not auto-closure, because the alert never cleared. The fix was a test alert with a start and end time.
+2. The first test call read the tool's default text. The alert went live instantly, the call template a few minutes later through a separate pipeline. Since then: **call text ships first**.
+3. A rule-change apply failed because the main branch had been merged in after the plan. Re-plan, then apply, with no merges in between.
+
+**Known limitation:** the call names the P0s seen in Code RED's last 3 minutes. A P0 that recovered earlier in a long Code RED is not named.
 
 ## Takeaways
 
@@ -65,3 +92,5 @@ On the first night, a planned managed-database maintenance dropped connections f
 - **Count distinct alerts, not series**, or one noisy rule becomes a Code RED by itself.
 - **Backtest before paging leadership.** The numbers made the go-live decision easy.
 - **Test phones, not just rules.** The rule worked first time; people's notification settings did not.
+- **Close the loop with a call, not just an incident state.** A resolution alert tells leadership the outage is over without anyone watching a dashboard.
+- **Test what clears, not only what fires.** Auto-closure needs a test alert that stops on its own.
