@@ -8,7 +8,7 @@ Most alerting problems are not tooling problems. They come from alerts with no t
 
 | Tier | Severity | Channel | MTTA | MTTR | Target share |
 |---|---|---|---|---|---|
-| **Code RED (composite)** | Above P0 | Phone, everyone at once | 5 min | 1 h | <1% |
+| **Code RED (composite)** | Above P0 | Phone, everyone at once | 3 min | 1 h | <1% |
 | **Business** | P0 | Phone | 5 min | 1 h | ~5% |
 | **Health check** | P1 | Phone | 10 min | 4 h | ~15% |
 | **Traffic / performance** | P2 | Slack, page if sustained | 30 min | 1 business day | ~50% |
